@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="author" content="Воронова Светлана">
+  <title>ЦУП: КОСМОРАДАР - слишком ОПЕРАЦИОННО</title>
+  <style>
+    :root {
+      --bg: #061019;
+      --panel: #0B1B2A;
+      --panel-2: #0F2438;
+      --line: rgba(56, 189, 248, 0.28);
+      --cyan: #38BDF8;
+      --green: #22C55E;
+      --amber: #F59E0B;
+      --red: #EF4444;
+      --text: #E2F1FA;
+      --muted: #7FA3BE;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; background: var(--bg); overflow-x: hidden; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Arial, sans-serif;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image: radial-gradient(rgba(56, 189, 248, 0.14) 1px, transparent 1px);
+      background-size: 20px 20px;
+      padding: 14px 12px 32px;
+    }
+    .r { position: absolute; opacity: 0; pointer-events: none; }
+    .v { display: none; }
+    .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+    .L1, .L2 { width: 100%; }
+    .wrap {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    /* Top Telemetry HUD */
+    .hud-top {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 12px; font-size: 11px; letter-spacing: 0.7px;
+    }
+    .hud-left { display: flex; align-items: center; gap: 7px; font-weight: 700; color: var(--cyan); }
+    .led {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+    .brand-strip {
+      display: flex; justify-content: space-between; align-items: center; padding: 0 2px;
+    }
+    .brand-name { font-size: 13px; font-weight: 800; color: #FFFFFF; }
+    .brand-name span { color: var(--cyan); text-transform: uppercase; letter-spacing: 0.6px; }
+    .orb-badge {
+      font-size: 11px; font-weight: 800; color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4); background: rgba(34, 197, 94, 0.1);
+      padding: 3px 8px; border-radius: 6px;
+    }
+
+    /* Console Panels */
+    .console {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 15px;
+      position: relative;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    .hero-row { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; }
+    .hero-row > div { min-width: 0; flex: 1; }
+    .avatar {
+      width: 62px; height: 62px; border-radius: 50%;
+      border: 2px solid var(--cyan); object-fit: cover; flex-shrink: 0;
+    }
+    .sys-code { font-size: 10px; color: var(--cyan); font-weight: 700; letter-spacing: 0.8px; margin-bottom: 3px; }
+    h1 { font-size: 18px; line-height: 1.15; font-weight: 900; text-transform: uppercase; color: #FFFFFF; overflow-wrap: break-word; }
+    h1 span { color: var(--cyan); }
+    .lead { font-size: 13.5px; line-height: 1.42; color: var(--muted); margin-bottom: 12px; }
+
+    .telemetry-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 13px;
+    }
+    .t-cell {
+      background: rgba(6, 16, 25, 0.8); border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 8px; padding: 6px 6px; text-align: center;
+    }
+    .t-lbl { font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
+    .t-val { font-size: 12px; font-weight: 800; color: var(--green); margin-top: 2px; }
+
+    .step-label {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--cyan); margin-bottom: 7px;
+    }
+    .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 13px; }
+    .chip {
+      display: block; text-align: center; cursor: pointer; user-select: none;
+      background: var(--panel-2); border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px; padding: 10px 8px; font-size: 13.5px; font-weight: 700; color: var(--text);
+    }
+    .inp {
+      width: 100%; padding: 11px 13px; font-size: 14.5px; font-weight: 600;
+      color: #FFFFFF; background: #061019; border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px; margin-bottom: 13px; outline: none;
+    }
+    .inp::placeholder { color: #54748E; }
+
+    /* Primary Scan & Next-Scan Buttons (100% Pure CSS!) */
+    .btn-scan {
+      display: none; width: 100%; text-align: center; cursor: pointer; user-select: none;
+      padding: 14px 12px; border-radius: 11px; font-size: 14.5px; font-weight: 900;
+      text-transform: uppercase; letter-spacing: 0.6px;
+      background: linear-gradient(135deg, #0284C7 0%, #38BDF8 100%);
+      color: #04101A; border: 1px solid #7DD3FC;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+    }
+    .res-wrap { display: none; flex-direction: column; gap: 13px; }
+    .btn-next {
+      display: none; width: 100%; text-align: center; cursor: pointer; user-select: none;
+      padding: 13px 12px; border-radius: 11px; font-size: 13.5px; font-weight: 800;
+      background: var(--panel-2); color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    /* Animated CSS Radar */
+    .radar-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .radar {
+      width: 82px; height: 82px; border-radius: 50%; flex-shrink: 0;
+      border: 2px solid var(--cyan); background: #040D14; position: relative; overflow: hidden;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+    .radar::before, .radar::after { content: ""; position: absolute; background: rgba(56, 189, 248, 0.25); }
+    .radar::before { width: 1px; height: 100%; left: 50%; top: 0; }
+    .radar::after  { height: 1px; width: 100%; top: 50%; left: 0; }
+    .radar-ring { position: absolute; inset: 16px; border-radius: 50%; border: 1px dashed rgba(56, 189, 248, 0.4); }
+    .radar-sweep {
+      position: absolute; inset: 0;
+      background: conic-gradient(from 0deg, rgba(34, 197, 94, 0.65) 0deg, rgba(56, 189, 248, 0.15) 40deg, transparent 90deg);
+      animation: spin 1.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .radar-dot {
+      position: absolute; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--red); top: 20px; right: 20px; box-shadow: 0 0 8px var(--red);
+    }
+    .radar-meta { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .radar-meta b { color: var(--green); display: block; font-size: 12.5px; margin-bottom: 2px; }
+
+    /* Diagnosis Card */
+    .stamp-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    .stamp { padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 900; letter-spacing: 0.6px; }
+    .stamp.red    { background: rgba(239, 68, 68, 0.2); color: #FCA5A5; border: 1px solid var(--red); }
+    .stamp.yellow { background: rgba(245, 158, 11, 0.2); color: #FDE68A; border: 1px solid var(--amber); }
+    .stamp.green  { background: rgba(34, 197, 94, 0.2); color: #86EFAC; border: 1px solid var(--green); }
+    .obj-tag { font-size: 11px; color: var(--cyan); font-weight: 700; }
+
+    .diag-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .diag-emoji {
+      font-size: 32px; width: 52px; height: 52px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: #061019; border: 1px solid var(--line); border-radius: 12px;
+    }
+    .diag-title { font-size: 18px; line-height: 1.18; font-weight: 900; color: #FFFFFF; }
+    .foil-img {
+      width: 100%; max-width: 260px; aspect-ratio: 1 / 1; margin: 4px auto 12px;
+      border-radius: 12px; border: 1px solid rgba(56, 189, 248, 0.45);
+      background: url("data:image/jpeg;base64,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") center / cover no-repeat;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+    .diag-desc { font-size: 14px; line-height: 1.46; color: #CBD5E1; margin-bottom: 13px; }
+
+    .meter-box {
+      background: #061019; border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .meter-top {
+      display: flex; justify-content: space-between; font-size: 11px;
+      font-weight: 800; text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+    }
+    .meter-top .pct { color: #FCA5A5; }
+    .meter-top .pct.good { color: #86EFAC; }
+    .meter-bar { height: 10px; border-radius: 999px; background: #0F2438; overflow: hidden; }
+    .meter-val { height: 100%; background: linear-gradient(90deg, var(--amber), var(--red)); }
+    .meter-val.good { background: linear-gradient(90deg, #16A34A, #22C55E); }
+
+    .cup-box {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-left: 4px solid var(--cyan); border-radius: 10px; padding: 11px 12px;
+    }
+    .cup-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.7px; color: var(--cyan); margin-bottom: 4px; }
+    .cup-text { font-size: 13.5px; line-height: 1.4; color: #E2F1FA; font-weight: 600; }
+
+    /* Emergency Red Fluids Button (100% -> 200% -> 300%, Pure CSS!) */
+    .btn-red {
+      display: none; width: 100%; text-align: center; cursor: pointer; user-select: none;
+      padding: 14px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 900;
+      text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3;
+      background: linear-gradient(135deg, #B91C1C 0%, #EF4444 100%);
+      border: 1px solid #FCA5A5; color: #FFFFFF;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.42);
+    }
+    .btn-red.b-fl2 {
+      background: linear-gradient(135deg, #991B1B 0%, #DC2626 50%, #F97316 100%);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.65);
+    }
+    .btn-red.b-fl3 {
+      background: #1E293B; border-color: rgba(56, 189, 248, 0.45); color: var(--cyan);
+      box-shadow: none;
+    }
+    .fluids-box {
+      display: none; background: rgba(239, 68, 68, 0.16); border: 1px solid var(--red);
+      border-radius: 12px; padding: 13px; text-align: center;
+    }
+    .fluids-waves { font-size: 22px; letter-spacing: 5px; margin-bottom: 6px; }
+    .fluids-text { font-size: 13.5px; line-height: 1.42; font-weight: 700; color: #FEE2E2; }
+
+    /* Truth / Links section */
+    .truth h3 { font-size: 17px; color: var(--cyan); margin-bottom: 6px; }
+    .truth p { font-size: 13.5px; line-height: 1.42; color: #CBD5E1; margin-bottom: 12px; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .links a {
+      flex: 1; min-width: 140px; text-align: center; text-decoration: none;
+      font-size: 13.5px; font-weight: 800; padding: 11px 12px; border-radius: 10px;
+    }
+    .links a.share { background: var(--cyan); color: #04101A; }
+    .links a.yt    { background: #EF4444; color: #FFFFFF; }
+    .links a.tg    { background: transparent; color: var(--cyan); border: 1px solid var(--cyan); }
+
+    footer { font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.4; }
+    .mcx { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; }
+    #t0:checked ~ .L1 .lt0 { background: rgba(56,189,248,0.22); border-color: #38BDF8; color: #FFFFFF; box-shadow: 0 0 12px rgba(56,189,248,0.3); }
+      #t0:checked ~ .L1 .in0 { display: block; }
+      #t0:checked ~ .L1 .mc_t0 { background-image: url("https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Ftip-magazin"); }
+      #t0:checked ~ .L1 #s1:checked ~ .L2 .d0_0 { display: block; }
+      #t0:checked ~ .L1 #s2:checked ~ .L2 .d0_1 { display: block; }
+      #t0:checked ~ .L1 #s3:checked ~ .L2 .d0_2 { display: block; }
+      #t0:checked ~ .L1 #s4:checked ~ .L2 .d0_3 { display: block; }
+      #t0:checked ~ .L1 #s5:checked ~ .L2 .d0_4 { display: block; }
+      #t0:checked ~ .L1 #s6:checked ~ .L2 .d0_5 { display: block; }
+      #t0:checked ~ .L1 #s7:checked ~ .L2 .d0_6 { display: block; }
+      #t1:checked ~ .L1 .lt1 { background: rgba(56,189,248,0.22); border-color: #38BDF8; color: #FFFFFF; box-shadow: 0 0 12px rgba(56,189,248,0.3); }
+      #t1:checked ~ .L1 .in1 { display: block; }
+      #t1:checked ~ .L1 .mc_t1 { background-image: url("https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Ftip-sklad"); }
+      #t1:checked ~ .L1 #s1:checked ~ .L2 .d1_0 { display: block; }
+      #t1:checked ~ .L1 #s2:checked ~ .L2 .d1_1 { display: block; }
+      #t1:checked ~ .L1 #s3:checked ~ .L2 .d1_2 { display: block; }
+      #t1:checked ~ .L1 #s4:checked ~ .L2 .d1_3 { display: block; }
+      #t1:checked ~ .L1 #s5:checked ~ .L2 .d1_4 { display: block; }
+      #t1:checked ~ .L1 #s6:checked ~ .L2 .d1_5 { display: block; }
+      #t1:checked ~ .L1 #s7:checked ~ .L2 .d1_6 { display: block; }
+      #t2:checked ~ .L1 .lt2 { background: rgba(56,189,248,0.22); border-color: #38BDF8; color: #FFFFFF; box-shadow: 0 0 12px rgba(56,189,248,0.3); }
+      #t2:checked ~ .L1 .in2 { display: block; }
+      #t2:checked ~ .L1 .mc_t2 { background-image: url("https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Ftip-prodazhi"); }
+      #t2:checked ~ .L1 #s1:checked ~ .L2 .d2_0 { display: block; }
+      #t2:checked ~ .L1 #s2:checked ~ .L2 .d2_1 { display: block; }
+      #t2:checked ~ .L1 #s3:checked ~ .L2 .d2_2 { display: block; }
+      #t2:checked ~ .L1 #s4:checked ~ .L2 .d2_3 { display: block; }
+      #t2:checked ~ .L1 #s5:checked ~ .L2 .d2_4 { display: block; }
+      #t2:checked ~ .L1 #s6:checked ~ .L2 .d2_5 { display: block; }
+      #t2:checked ~ .L1 #s7:checked ~ .L2 .d2_6 { display: block; }
+      #t3:checked ~ .L1 .lt3 { background: rgba(56,189,248,0.22); border-color: #38BDF8; color: #FFFFFF; box-shadow: 0 0 12px rgba(56,189,248,0.3); }
+      #t3:checked ~ .L1 .in3 { display: block; }
+      #t3:checked ~ .L1 .mc_t3 { background-image: url("https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Ftip-udalenka"); }
+      #t3:checked ~ .L1 #s1:checked ~ .L2 .d3_0 { display: block; }
+      #t3:checked ~ .L1 #s2:checked ~ .L2 .d3_1 { display: block; }
+      #t3:checked ~ .L1 #s3:checked ~ .L2 .d3_2 { display: block; }
+      #t3:checked ~ .L1 #s4:checked ~ .L2 .d3_3 { display: block; }
+      #t3:checked ~ .L1 #s5:checked ~ .L2 .d3_4 { display: block; }
+      #t3:checked ~ .L1 #s6:checked ~ .L2 .d3_5 { display: block; }
+      #t3:checked ~ .L1 #s7:checked ~ .L2 .d3_6 { display: block; }
+      #s0:checked ~ .L2 .bs0 { display: block; }
+      #s1:checked ~ .L2 .bs1 { display: block; }
+      #s2:checked ~ .L2 .bs2 { display: block; }
+      #s3:checked ~ .L2 .bs3 { display: block; }
+      #s4:checked ~ .L2 .bs4 { display: block; }
+      #s5:checked ~ .L2 .bs5 { display: block; }
+      #s6:checked ~ .L2 .bs6 { display: block; }
+      #s7:checked ~ .L2 .bs7 { display: block; }
+      #s1:checked ~ .L2 .res-wrap { display: flex; }
+      #s1:checked ~ .L2 .bn1 { display: block; }
+      #s2:checked ~ .L2 .res-wrap { display: flex; }
+      #s2:checked ~ .L2 .bn2 { display: block; }
+      #s3:checked ~ .L2 .res-wrap { display: flex; }
+      #s3:checked ~ .L2 .bn3 { display: block; }
+      #s4:checked ~ .L2 .res-wrap { display: flex; }
+      #s4:checked ~ .L2 .bn4 { display: block; }
+      #s5:checked ~ .L2 .res-wrap { display: flex; }
+      #s5:checked ~ .L2 .bn5 { display: block; }
+      #s6:checked ~ .L2 .res-wrap { display: flex; }
+      #s6:checked ~ .L2 .bn6 { display: block; }
+      #s7:checked ~ .L2 .res-wrap { display: flex; }
+      #s7:checked ~ .L2 .bn7 { display: block; }
+      #fl0:checked ~ .wrap .b-fl0 { display: block; }
+      #fl1:checked ~ .wrap .b-fl1, #fl1:checked ~ .wrap .fb1 { display: block; }
+      #fl2:checked ~ .wrap .b-fl2, #fl2:checked ~ .wrap .fb2 { display: block; }
+      #fl3:checked ~ .wrap .b-fl3, #fl3:checked ~ .wrap .fb3 { display: block; }
+      #fl1:checked ~ .wrap .mc_fluids { background-image: url("https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Fflyuidy-100"); }
+      #fl2:checked ~ .wrap .mc_fluids { background-image: url("https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Fflyuidy-200"); }
+      #fl3:checked ~ .wrap .mc_fluids { background-image: url("https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Fflyuidy-300"); }
+  </style>
+</head>
+<body>
+  <input type="radio" name="t" id="t0" class="r" checked>
+  <input type="radio" name="t" id="t1" class="r">
+  <input type="radio" name="t" id="t2" class="r">
+  <input type="radio" name="t" id="t3" class="r">
+  <div class="L1">
+    <input type="radio" name="s" id="s0" class="r" checked>
+    <input type="radio" name="s" id="s1" class="r">
+    <input type="radio" name="s" id="s2" class="r">
+    <input type="radio" name="s" id="s3" class="r">
+    <input type="radio" name="s" id="s4" class="r">
+    <input type="radio" name="s" id="s5" class="r">
+    <input type="radio" name="s" id="s6" class="r">
+    <input type="radio" name="s" id="s7" class="r">
+    <div class="L2">
+      <input type="radio" name="fl" id="fl0" class="r" checked>
+      <input type="radio" name="fl" id="fl1" class="r">
+      <input type="radio" name="fl" id="fl2" class="r">
+      <input type="radio" name="fl" id="fl3" class="r">
+      <div class="wrap">
+        <img class="mcx" src="https://mc.yandex.ru/watch/114141114?page-url=https%3A%2F%2Fmax.ru%2Finteraktiv%2Fkosmoradar%2Fotkryli" alt="">
+        <div class="mcx mc_t0"></div><div class="mcx mc_t1"></div><div class="mcx mc_t2"></div><div class="mcx mc_t3"></div><div class="mcx mc_fluids"></div>
+
+        <div class="hud-top mono">
+          <div class="hud-left"><span class="led"></span>ЦУП-ОРБИТА · ОНЛАЙН</div>
+          <div style="color:#7FA3BE;font-weight:700;">ОПЕРАЦ-7 · 412 КМ</div>
+        </div>
+
+        <div class="brand-strip">
+          <div class="brand-name">слишком <span>ОПЕРАЦИОННО</span></div>
+          <div class="orb-badge mono">СИГНАЛ 99.4%</div>
+        </div>
+
+        <section class="console">
+          <div class="hero-row">
+            <img class="avatar" src="data:image/jpeg;base64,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" alt="Диспетчер ЦУП">
+            <div>
+              <div class="sys-code mono">СИСТЕМА КОСМОРАДАР · V2.7</div>
+              <h1>Центр управления <span>полётами</span></h1>
+            </div>
+          </div>
+          <p class="lead">Спутниковый рентген филиалов, складов и удалённых сотрудников в реальном времени. Выберите объект, введите адрес или фамилию и запустите луч.</p>
+
+          <div class="step-label mono">ШАГ 1 // ВЫБЕРИТЕ ТИП ОБЪЕКТА:</div>
+          <div class="chips">
+            <label for="t0" class="chip lt0">🏪 Магазин</label>
+            <label for="t1" class="chip lt1">📦 Склад</label>
+            <label for="t2" class="chip lt2">💼 Отдел продаж</label>
+            <label for="t3" class="chip lt3">🌍 Удалёнка</label>
+          </div>
+
+          <div class="v in0">
+  <div class="step-label mono">ШАГ 2 // ВВЕДИТЕ АДРЕС МАГАЗИНА:</div>
+  <input type="text" class="inp" maxlength="48" placeholder="Например: ул. Кирова, 15, Москва">
+</div>
+
+<div class="v in1">
+  <div class="step-label mono">ШАГ 2 // ВВЕДИТЕ НАЗВАНИЕ ИЛИ АДРЕС СКЛАДА:</div>
+  <input type="text" class="inp" maxlength="48" placeholder="Например: Склад Юг, Подольск">
+</div>
+
+<div class="v in2">
+  <div class="step-label mono">ШАГ 2 // ВВЕДИТЕ ОТДЕЛ ИЛИ ФАМИЛИЮ РОПА:</div>
+  <input type="text" class="inp" maxlength="48" placeholder="Например: Отдел B2B / Иванов">
+</div>
+
+<div class="v in3">
+  <div class="step-label mono">ШАГ 2 // ВВЕДИТЕ ФАМИЛИЮ УДАЛЁННОГО МЕНЕДЖЕРА:</div>
+  <input type="text" class="inp" maxlength="48" placeholder="Например: Петров">
+</div>
+
+
+          <label for="s1" class="btn-scan bs0">🛰️ ЗАПУСТИТЬ КОСМОРАДАР</label>
+          <label for="s2" class="btn-scan bs1">🛰️ ПРОСКАНИРОВАТЬ ЕЩЁ РАЗ</label>
+          <label for="s3" class="btn-scan bs2">🛰️ ПРОСКАНИРОВАТЬ ЕЩЁ РАЗ</label>
+          <label for="s4" class="btn-scan bs3">🛰️ ПРОСКАНИРОВАТЬ ЕЩЁ РАЗ</label>
+          <label for="s5" class="btn-scan bs4">🛰️ ПРОСКАНИРОВАТЬ ЕЩЁ РАЗ</label>
+          <label for="s6" class="btn-scan bs5">🛰️ ПРОСКАНИРОВАТЬ ЕЩЁ РАЗ</label>
+          <label for="s7" class="btn-scan bs6">🛰️ ПРОСКАНИРОВАТЬ ЕЩЁ РАЗ</label>
+          <label for="s1" class="btn-scan bs7">🛰️ ПРОСКАНИРОВАТЬ ЕЩЁ РАЗ</label>
+        </section>
+
+        <div class="res-wrap">
+          <section class="console">
+            <div class="radar-row">
+              <div class="radar">
+                <div class="radar-ring"></div>
+                <div class="radar-sweep"></div>
+                <div class="radar-dot"></div>
+              </div>
+              <div class="radar-meta mono">
+                <b>ТЕЛЕМЕТРИЯ ПРИНЯТА</b>
+                Объект захвачен лучом спутника! Нажмите «Просканировать ещё раз» - каждый запуск даёт новый скан.
+              </div>
+            </div>
+            <div class="v d0_0">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #01 · 🏪 Магазин</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🎭</div>
+    <div class="diag-title">Потёмкинский спектакль («Вставай, директор едет!»)</div>
+  </div>
+  
+  <p class="diag-desc">Косморадар зафиксировал экстренную эвакуацию коробок с браком в подсобку, протирку верхних полок и внезапную любовь к ценникам. До приезда руководителя: 1 ч 52 мин.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">92%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 92%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI магазина: доля списаний и брака (% выручки) + доля ручного ввода штрихкодов. Показывают реальность каждое утро без перелётов.</div>
+  </div>
+</div>
+
+<div class="v d0_1">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #02 · 🏪 Магазин</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🐕</div>
+    <div class="diag-title">Режим «This is fine» посреди очереди</div>
+  </div>
+  
+  <p class="diag-desc">На кассе очередь из 12 человек, терминал завис, ценники от прошлого вторника, а в рабочем чате тишина и бодрый стикер «Всё супер 👍».</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">90%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 90%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI магазина: конверсия трафика + среднее время обслуживания чека и количество отказов на кассе.</div>
+  </div>
+</div>
+
+<div class="v d0_2">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #03 · 🏪 Магазин</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🛸</div>
+    <div class="diag-title">Помехи на орбите: сотрудники в шапках из фольги!</div>
+  </div>
+  <div class="foil-img" role="img" aria-label="Сотрудник в шапке из фольги"></div>
+  <p class="diag-desc">Луч ничего не обнаруживает - экран радара полностью белый! Возможны два варианта: либо в магазине надели шапки из фольги, либо касса снова работает «на тетрадке».</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">97%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 97%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI магазина: 100% автоматическая выгрузка чеков из ОФД и POS-терминала - против фольги работает безотказно!</div>
+  </div>
+</div>
+
+<div class="v d0_3">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #04 · 🏪 Магазин</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">📱</div>
+    <div class="diag-title">Ночная СМС-эстафета (1,46 млн ₽/год)</div>
+  </div>
+  
+  <p class="diag-desc">Перехвачен ручной трафик: кассир переписывает сумму с кассы -> директор -> региональный -> центр. В 21:14 все отчитались, управленческих решений: 0.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">95%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 95%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI магазина: авто-выгрузка Z-отчёта к 08:00 + выполнение плана выручки в связке с трафиком и конверсией.</div>
+  </div>
+</div>
+
+<div class="v d0_4">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #05 · 🏪 Магазин</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">💳</div>
+    <div class="diag-title">Карта лояльности Шрёдингера</div>
+  </div>
+  
+  <p class="diag-desc">На словах карты предлагают каждому покупателю. По телеметрии кассы карта привязана к 14% чеков - она одновременно и есть, и её нет.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">86%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 86%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI магазина: доля чеков с привязанной картой лояльности (норма >= 85%, тревога < 65%). Считаем именно привязку в чеке!</div>
+  </div>
+</div>
+
+<div class="v d0_5">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #06 · 🏪 Магазин</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🧾</div>
+    <div class="diag-title">«Я только спросить» в 21:45 (отмены чеков)</div>
+  </div>
+  
+  <p class="diag-desc">За 15 минут до закрытия смены резко растёт число ручных скидок и отмен чеков - подозрительно часто на одном и том же терминале.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">91%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 91%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI магазина: доля ручных скидок и отмен чеков (% выручки, порог > 5%) + выборочный просмотр видео по отменам.</div>
+  </div>
+</div>
+
+<div class="v d0_6">
+  <div class="stamp-row">
+    <span class="stamp green mono">🟢 ОРБИТА В НОРМЕ</span>
+    <span class="obj-tag mono">СКАН #07 · 🏪 Магазин</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">☕</div>
+    <div class="diag-title">Редкий покемон: магазин на ЦУПе!</div>
+  </div>
+  
+  <p class="diag-desc">Аномалий не выявлено: Z-отчёт уходит сам, привязка карт 91%, дефектура A-SKU ниже 2%. Командировка отменена - можно спокойно пить кофе!</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct good">11%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val good" style="width: 11%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">Все базовые приборы розницы в зелёной зоне. Можно проверять 4 условия готовности к ИИ-агенту.</div>
+  </div>
+</div>
+
+<div class="v d1_0">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #01 · 📦 Склад</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🌀</div>
+    <div class="diag-title">«Оно само списалось» (пятница, 18:47)</div>
+  </div>
+  
+  <p class="diag-desc">По данным 1С на полке числится 48 коробок ходового товара. Тепловизор видит 1 пустую коробку, тишину и загадочную правку документа задним числом.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">94%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 94%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI склада: количество ручных правок документов старше 24 ч (норма = 0!) + запрет правок задним числом в 1С.</div>
+  </div>
+</div>
+
+<div class="v d1_1">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #02 · 📦 Склад</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🕷️</div>
+    <div class="diag-title">Мем с двумя Человеками-пауками</div>
+  </div>
+  
+  <p class="diag-desc">Склад прислал скан ведомости с «0 расхождений» ровно в 17:59! Косморадар установил: проверял остатки тот же сотрудник, который и принимает, и списывает товар.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">93%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 93%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI склада: конфликт прав «приёмка + списание» (норма = 0 чел.) + независимый выборочный пересчёт ТОП-20 SKU.</div>
+  </div>
+</div>
+
+<div class="v d1_2">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #03 · 📦 Склад</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">📦</div>
+    <div class="diag-title">«А где?» - «Там!» (лотерея сборки)</div>
+  </div>
+  
+  <p class="diag-desc">Склад уверен в 100% точности комплектации, но филиалы в третий раз получили вместо зимних курток летние кепки и уже оформляют акты ТОРГ-2.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">85%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 85%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI склада: точность комплектации заказов (норма >= 99%) + доля возвратов товара из филиалов.</div>
+  </div>
+</div>
+
+<div class="v d1_3">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #04 · 📦 Склад</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🛸</div>
+    <div class="diag-title">Луч ничего не видит: склад в шапках из фольги!</div>
+  </div>
+  <div class="foil-img" role="img" aria-label="Сотрудник в шапке из фольги"></div>
+  <p class="diag-desc">Рентген отразился обратно в космос! Похоже, на складе надели шапки из фольги или просто перестали заносить перемещения товара в 1С.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">96%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 96%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI склада: доля операций, проведённых в день события (норма >= 98%) + запрет «бумажного учёта в блокноте».</div>
+  </div>
+</div>
+
+<div class="v d1_4">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #05 · 📦 Склад</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🧊</div>
+    <div class="diag-title">«Не трогай, это на Новый год!» (неликвиды)</div>
+  </div>
+  
+  <p class="diag-desc">В дальнем секторе обнаружены паллеты без движения 142 дня. Оборотные деньги в криосне, но трогать их нельзя - «а вдруг пригодится».</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">81%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 81%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI склада: доля неликвидов > 90 дней (порог > 12%) + оборачиваемость запасов в днях.</div>
+  </div>
+</div>
+
+<div class="v d1_5">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #06 · 📦 Склад</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🚛</div>
+    <div class="diag-title">«Мы уже выехали!» (с 09:00 до 16:00)</div>
+  </div>
+  
+  <p class="diag-desc">Заказ числится в статусе «На отгрузке» седьмой час подряд. Спутник подтвердил: паллета всё ещё стоит у ворот и ждёт, пока «погрузчик пообедает».</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">84%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 84%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI склада: время от приёмки до отгрузки (SLA) + доля просроченных заказов на сборку.</div>
+  </div>
+</div>
+
+<div class="v d1_6">
+  <div class="stamp-row">
+    <span class="stamp green mono">🟢 ОРБИТА В НОРМЕ</span>
+    <span class="obj-tag mono">СКАН #07 · 📦 Склад</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">☕</div>
+    <div class="diag-title">Склад-мечта операциониста!</div>
+  </div>
+  
+  <p class="diag-desc">Роли разделены, выборочный пересчёт сходится до 0,2%, приёмка укладывается в 24 часа. Никакой магии, только прозрачный ЦУП!</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct good">10%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val good" style="width: 10%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">Базовый контур склада отлажен. Можно подключать составные триггеры по сменам и логистике.</div>
+  </div>
+</div>
+
+<div class="v d2_0">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #01 · 💼 Отдел продаж</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🗓️</div>
+    <div class="diag-title">Магия 30-го числа (а 14-го сюрприз!)</div>
+  </div>
+  
+  <p class="diag-desc">30-го числа отдел героически взял 112% плана под фанфары. А 14-го числа главбух с грустным вздохом проводит очередную волну возвратов и корректировок.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">94%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 94%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI продаж: чистая выручка с учётом возвратов через 10-20 дн. после закрытия месяца (> 7% - повод разобрать причины!).</div>
+  </div>
+</div>
+
+<div class="v d2_1">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #02 · 💼 Отдел продаж</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">💸</div>
+    <div class="diag-title">«Продали в минус, зато план!»</div>
+  </div>
+  
+  <p class="diag-desc">Отдел отчитался о 105% выручки. Косморадар вскрыл аномалию: ради красивого графика раздали скидки на 9% сверх лимита и случайно обнулили маржу.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">89%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 89%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI продаж: валовая маржинальность в паре с планом выручки + лимит скидок без согласования РОПа.</div>
+  </div>
+</div>
+
+<div class="v d2_2">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #03 · 💼 Отдел продаж</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🪦</div>
+    <div class="diag-title">«Клиент думает» (с прошлого квартала)</div>
+  </div>
+  
+  <p class="diag-desc">В CRM 40 «горячих» сделок на миллионы. Спектральный анализ показал: у 28 сделок нет следующего шага, а 12 клиентов уже забыли название вашей компании.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">84%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 84%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI продаж: доля сделок без следующего шага (> 10%) + зависшие сделки свыше 2 циклов.</div>
+  </div>
+</div>
+
+<div class="v d2_3">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #04 · 💼 Отдел продаж</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🛸</div>
+    <div class="diag-title">Луч ничего не обнаруживает: отдел в шапках из фольги!</div>
+  </div>
+  <div class="foil-img" role="img" aria-label="Сотрудник в шапке из фольги"></div>
+  <p class="diag-desc">Полная тишина на радаре! Похоже, менеджеры надели шапки из фольги, а все переговоры и договорённости с клиентами снова ведут в личном WhatsApp мимо CRM.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">95%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 95%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI продаж: 100% фиксация звонков и переписок в CRM - шапка из фольги не спасёт, когда нет «теневых» чатов!</div>
+  </div>
+</div>
+
+<div class="v d2_4">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #05 · 💼 Отдел продаж</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🤡</div>
+    <div class="diag-title">«У нас просто несезон и сложный рынок»</div>
+  </div>
+  
+  <p class="diag-desc">Зафиксировано легендарное комбо: зимой «все после праздников», весной «все на даче», летом «все на море», осенью «все готовятся к зиме».</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">87%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 87%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI продаж: количество новых квалифицированных контактов и отправленных КП в неделю (против «ощущений»).</div>
+  </div>
+</div>
+
+<div class="v d2_5">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #06 · 💼 Отдел продаж</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">📄</div>
+    <div class="diag-title">Бесконечный квест с заменой документов</div>
+  </div>
+  
+  <p class="diag-desc">В CRM всё красиво, но телеметрия бухгалтерии фиксирует 42 переделки УПД за месяц и россыпь «случайно забытой» дебиторки.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">88%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 88%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI продаж: количество замен УПД + доля просроченной ДЗ > 14 дней (помогает быстро найти путаницу в отгрузках!).</div>
+  </div>
+</div>
+
+<div class="v d2_6">
+  <div class="stamp-row">
+    <span class="stamp green mono">🟢 ОРБИТА В НОРМЕ</span>
+    <span class="obj-tag mono">СКАН #07 · 💼 Отдел продаж</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">☕</div>
+    <div class="diag-title">Отдел продаж на чистой выручке!</div>
+  </div>
+  
+  <p class="diag-desc">Нет штурмовщины 30-го числа, маржа в целевом коридоре, сторно < 2%, у каждой сделки есть живой шаг. Полёт нормальный!</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct good">14%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val good" style="width: 14%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">Ключевые приборы отдела продаж в норме - можно переходить к автоматическим сводкам.</div>
+  </div>
+</div>
+
+<div class="v d3_0">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #01 · 🌍 Удалёнка</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🏖️</div>
+    <div class="diag-title">Вижу: сейчас думает о море, а не о продажах!</div>
+  </div>
+  
+  <p class="diag-desc">Телеметрия мозга показала 87% нагрузки на вкладку «Горящие туры», 11% на выбор чемодана и лишь 2% на квартальный план. В CRM статус: «Звоню клиенту».</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">93%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 93%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI удалёнки: движение воронки за 14 дней + конкретная дата следующего шага по каждой сделке.</div>
+  </div>
+</div>
+
+<div class="v d3_1">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #02 · 🌍 Удалёнка</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🛵</div>
+    <div class="diag-title">Выявлены флюиды спортивного костюма и мопеда!</div>
+  </div>
+  
+  <p class="diag-desc">Косморадар засёк подозрительные сигналы: на важный созвон с клиентом просочились флюиды спортивного костюма, а на фоне слышен мопед и закипающий чайник.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">94%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 94%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI удалёнки: регулярность видео-планёрок 1-на-1 (100% с камерой!) + выборочная прослушка звонков.</div>
+  </div>
+</div>
+
+<div class="v d3_2">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #03 · 🌍 Удалёнка</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🛸</div>
+    <div class="diag-title">Луч ничего не обнаруживает: возможно, шапка из фольги!</div>
+  </div>
+  <div class="foil-img" role="img" aria-label="Сотрудник в шапке из фольги"></div>
+  <p class="diag-desc">Косморадар трижды прошёл по координатам - сигнал отражается обратно в стратосферу! Похоже, сотрудник надел шапку из фольги, выключил геолокацию и ушёл в режим «невидимки».</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">96%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 96%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI удалёнки: прозрачный ритм коротких статусов и движение сделок в CRM - фольга бессильна против фактов!</div>
+  </div>
+</div>
+
+<div class="v d3_3">
+  <div class="stamp-row">
+    <span class="stamp yellow mono">🟡 АНОМАЛИЯ</span>
+    <span class="obj-tag mono">СКАН #04 · 🌍 Удалёнка</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🐱</div>
+    <div class="diag-title">Эффект зелёного огонька (работает кот)</div>
+  </div>
+  
+  <p class="diag-desc">В рабочем чате статус «В сети» горит 8 часов подряд, но тепловизор зафиксировал: сотрудник варит борщ на кухне, а по клавиатуре деловито ходит кот и шевелит мышкой.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">89%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 89%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI удалёнки: контроль не по «онлайну в чате», а по качественным контактам с ЛПР и отправленным КП за неделю.</div>
+  </div>
+</div>
+
+<div class="v d3_4">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #05 · 🌍 Удалёнка</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">📵</div>
+    <div class="diag-title">«Алло? Вы пропадаете!» (магия дедлайнов)</div>
+  </div>
+  
+  <p class="diag-desc">Как только на планёрке доходит до цифр и дедлайнов, у сотрудника загадочно «виснет интернет», отключается камера и появляется эхо из торгового центра.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">91%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 91%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI удалёнки: полнота заполнения CRM до 18:00 + еженедельный разбор сделок с демонстрацией экрана.</div>
+  </div>
+</div>
+
+<div class="v d3_5">
+  <div class="stamp-row">
+    <span class="stamp red mono">🔴 КРИТ. СИГНАЛ</span>
+    <span class="obj-tag mono">СКАН #06 · 🌍 Удалёнка</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">🛋️</div>
+    <div class="diag-title">«Я на встрече с клиентом» (в пижаме на диване)</div>
+  </div>
+  
+  <p class="diag-desc">В календаре стоит слот «Выездная встреча 14:00-17:00». Спутниковый рентген подтвердил: встреча действительно проходит - с сериалом и доставкой роллов.</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct">92%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val" style="width: 92%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">KPI удалёнки: протокол встречи в CRM в тот же день + выборочный звонок клиенту от РОПа.</div>
+  </div>
+</div>
+
+<div class="v d3_6">
+  <div class="stamp-row">
+    <span class="stamp green mono">🟢 ОРБИТА В НОРМЕ</span>
+    <span class="obj-tag mono">СКАН #07 · 🌍 Удалёнка</span>
+  </div>
+  <div class="diag-header">
+    <div class="diag-emoji">☕</div>
+    <div class="diag-title">Редкий зверь: удалёнка здорового человека!</div>
+  </div>
+  
+  <p class="diag-desc">Косморадар проверил все частоты: созвон с камерой вовремя, воронка в CRM живая, сделки двигаются, а о море сотрудник думает строго после 18:00!</p>
+  <div class="meter-box">
+    <div class="meter-top mono">
+      <span>Индекс иллюзии контроля</span>
+      <span class="pct good">12%</span>
+    </div>
+    <div class="meter-bar">
+      <div class="meter-val good" style="width: 12%"></div>
+    </div>
+  </div>
+  <div class="cup-box">
+    <div class="cup-label mono">📡 ПРОТОКОЛ ЦУП // ПРОВЕРКА ЗА 10 СЕКУНД</div>
+    <div class="cup-text">Удалённый контур работает штатно: контроль идёт по результату и воронке, а не по догадкам.</div>
+  </div>
+</div>
+
+          </section>
+
+          <label for="fl1" class="btn-red b-fl0">🚨 Начать передачу флюидов руководителя (срочно!)</label>
+          <div class="fluids-box fb1">
+            <div class="fluids-waves">📡 ⚡ 🛰️ ⚡ 👁️</div>
+            <div class="fluids-text">⚡ ОРБИТАЛЬНЫЙ ИМПУЛЬС 100% ДОСТАВЛЕН! На объекте внезапно вздрогнули, выпрямили спину, спрятали телефоны и сделали вид, что очень заняты. Хотите закрепить эффект?</div>
+          </div>
+          <label for="fl2" class="btn-red b-fl1">⚡ Усилить передачу флюидов до 200%!</label>
+          <div class="fluids-box fb2">
+            <div class="fluids-waves">🔥 📡 ⚡ 🛰️ 🔥</div>
+            <div class="fluids-text">🔥 УСИЛЕНИЕ 200%! Уровень тревожной суеты пошёл вверх: кто-то срочно закрыл лишние вкладки, кто-то начал наводить идеальный порядок, а в рабочем чате повисла подозрительная тишина!</div>
+          </div>
+          <label for="fl3" class="btn-red b-fl2">🚀 МАКСИМАЛЬНЫЙ РЕЖИМ: ФЛЮИДЫ 300%!</label>
+          <div class="fluids-box fb3">
+            <div class="fluids-waves">☢️ 👁️ ⚡ 🛰️ ☢️</div>
+            <div class="fluids-text">☢️ ПРЕДЕЛЬНАЯ МОЩНОСТЬ 300%! ОСТОРОЖНО: сотрудники выкладываются на 10001% - достали пыльную папку со стандартами, сами сдали отчёты и начали перевыполнять план на следующий год! Правда, эффект держится до первого выходного - дальше всё равно нужен ЦУП!</div>
+          </div>
+          <label for="fl0" class="btn-red b-fl3">🔄 Охладить спутник (сбросить флюиды)</label>
+
+          <label for="s2" class="btn-next bn1">🔄 Просканировать другой объект / ещё раз</label>
+          <label for="s3" class="btn-next bn2">🔄 Просканировать другой объект / ещё раз</label>
+          <label for="s4" class="btn-next bn3">🔄 Просканировать другой объект / ещё раз</label>
+          <label for="s5" class="btn-next bn4">🔄 Просканировать другой объект / ещё раз</label>
+          <label for="s6" class="btn-next bn5">🔄 Просканировать другой объект / ещё раз</label>
+          <label for="s7" class="btn-next bn6">🔄 Просканировать другой объект / ещё раз</label>
+          <label for="s1" class="btn-next bn7">🔄 Просканировать другой объект / ещё раз</label>
+        </div>
+
+        <section class="console truth">
+          <h3>А теперь без косморадара</h3>
+          <p>Телепатические флюиды работают до первого выходного. Настоящий удалённый контроль держится на формулах, порогах и счётчике проблемных случаев - всё это разобрала в моём цикле из 3 серий.</p>
+          <div class="links">
+            <a class="share" href="https://sponsr.ru/slishkomoperatsionno/?view=list">⭐ Шаблоны на Sponsr</a>
+            <a class="yt" href="https://vkvideo.ru/video-244311362_456239019">▶︎ Смотреть цикл</a>
+            <a class="tg" href="https://max.ru/channel_slishkomoperatsionno">Канал в MAX</a>
+          </div>
+        </section>
+
+        <footer>Шуточное приложение проекта «слишком ОПЕРАЦИОННО». Работает без интернета и без JavaScript. То, что вы вписываете в поле, никуда не отправляется.</footer>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
